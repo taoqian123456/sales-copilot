@@ -14,6 +14,10 @@ class AgentState(TypedDict, total=False):
     # 对话消息流（LLM 需要的历史就在这）
     messages: Annotated[list[AnyMessage], add_messages]
 
+    # 会话归属销售：来自 X-Demo-Token（main.py::current_owner），
+    # 查询/写库/去重都按它过滤——多租户的第一道闸，不能交给模型发挥。
+    owner: str
+
     # —— 录入链路 ——
     intent: str                      # log_record | query | clarify_reply | chat
     draft: dict[str, Any]            # 抽取出的待确认草稿

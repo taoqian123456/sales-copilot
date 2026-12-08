@@ -33,6 +33,7 @@ def test_chat_confirm_roundtrip(monkeypatch):
     monkeypatch.setattr(llm_module, "chat_text", _stub_chat_text)
 
     with TestClient(main_module.app) as client:
+        client.headers['X-Demo-Token'] = 'demo-token'   # 最小鉴权：token -> owner
         r = client.post("/api/chat?thread_id=h1",
                         json={"message": "今天见了某某科技的王经理，预算50万左右"})
         assert r.status_code == 200
@@ -56,6 +57,7 @@ def test_reject_then_confirm(monkeypatch):
     monkeypatch.setattr(llm_module, "chat_text", _stub_chat_text)
 
     with TestClient(main_module.app) as client:
+        client.headers['X-Demo-Token'] = 'demo-token'   # 最小鉴权：token -> owner
         client.post("/api/chat?thread_id=h2",
                     json={"message": "今天见了某某科技的王经理"})
         r = client.post("/api/confirm?thread_id=h2",
@@ -73,6 +75,7 @@ def test_chat_stream_sse_shape(monkeypatch):
     monkeypatch.setattr(llm_module, "chat_text", _stub_chat_text)
 
     with TestClient(main_module.app) as client:
+        client.headers['X-Demo-Token'] = 'demo-token'   # 最小鉴权：token -> owner
         with client.stream("POST", "/api/chat-stream?thread_id=s1",
                            json={"message": "今天见了某某科技的王经理"}) as resp:
             assert resp.status_code == 200
@@ -94,6 +97,7 @@ def test_panel_and_reminder_endpoints(monkeypatch):
         next_action="跟进反馈", next_date=(date.today() - timedelta(days=1)).isoformat(),
     )
     with TestClient(main_module.app) as client:
+        client.headers['X-Demo-Token'] = 'demo-token'   # 最小鉴权：token -> owner
         assert client.get("/api/today-tasks").json(), "今日待办应有到期/逾期任务"
         assert client.get("/api/scan-stagnant?days=7").json(), "停滞扫描应有结果"
         reminders = client.get("/api/reminders").json()

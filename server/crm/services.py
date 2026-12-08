@@ -19,9 +19,13 @@ HIGH_INTENT_STAGES = ("需求确认", "方案报价", "谈判")
 CLOSED_STAGES = ("赢单", "输单")
 
 
-def find_customer(name: str, conn=None) -> list[dict]:
-    """写库前去重、判 is_new。精确命中 100 分，包含匹配 60 分（粗打分即可）。"""
-    rows = db.find_customers_by_name(name, conn=conn)
+def find_customer(name: str, owner: str | None = None, conn=None) -> list[dict]:
+    """写库前去重、判 is_new。精确命中 100 分，包含匹配 60 分（粗打分即可）。
+
+    owner 传入时只在该销售名下查重 —— 否则 A 销售建档会命中 B 销售的客户，
+    去重就成了跨租户数据泄露。
+    """
+    rows = db.find_customers_by_name(name, owner=owner, conn=conn)
     out = []
     for r in rows:
         score = 100 if r["name"] == name else 60
@@ -124,11 +128,16 @@ def query_customers(owner: str | None = None, stage: str | None = None,
     return [dict(r) for r in rows]
 
 
-def get_customer_timeline(customer_id: int) -> dict | None:
-    """离职交接/新人接手场景：客户信息 + 完整跟进时间线 + deal。"""
+def get_customer_timeline(customer_id: int, owner: str | None = None) -> dict | None:
+    """离职交接/新人接手场景：客户信息 + 完整跟进时间线 + deal。
+
+    owner 传入时校验归属：别人的客户抛 PermissionError（HTTP 层映射成 403）。
+    """
     row = db._fetch_one("SELECT * FROM customers WHERE id = ?", (customer_id,))
     if row is None:
         return None
+    if owner and row["owner"] != owner:
+        raise PermissionError("无权访问该客户")
     return {
         "customer": dict(row),
         "deal": dict(db.get_deal_by_customer(customer_id)) if db.get_deal_by_customer(customer_id) else None,

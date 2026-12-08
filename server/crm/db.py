@@ -87,8 +87,18 @@ def insert_customer(name: str, industry: str | None, scale: str | None, owner: s
         return cur.lastrowid
 
 
-def find_customers_by_name(name: str, conn: sqlite3.Connection | None = None) -> list[sqlite3.Row]:
-    """精确命中优先；没有精确命中再退到包含匹配。真实"去重"的原始数据来源。"""
+def find_customers_by_name(name: str, owner: str | None = None,
+                           conn: sqlite3.Connection | None = None) -> list[sqlite3.Row]:
+    """精确命中优先；没有精确命中再退到包含匹配。真实"去重"的原始数据来源。
+
+    owner 传入时只在该销售名下查——多租户下不能拿别人的客户做去重。
+    """
+    if owner:
+        rows = _fetch_all("SELECT * FROM customers WHERE name = ? AND owner = ?", (name, owner), conn)
+        if rows:
+            return rows
+        return _fetch_all("SELECT * FROM customers WHERE name LIKE ? AND owner = ?",
+                          (f"%{name}%", owner), conn)
     rows = _fetch_all("SELECT * FROM customers WHERE name = ?", (name,), conn)
     if rows:
         return rows

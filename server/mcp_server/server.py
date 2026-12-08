@@ -24,17 +24,17 @@ mcp = FastMCP("sales-copilot-crm")
 
 
 @mcp.tool()
-def find_customer(name: str) -> list:
-    """按客户名找已有客户（写库前去重、判断新老客户）。"""
-    return services.find_customer(name)
+def find_customer(name: str, owner: str = "demo") -> list:
+    """按客户名找已有客户（写库前去重、判断新老客户）。owner 决定查哪个销售的名下。"""
+    return services.find_customer(name, owner=owner)
 
 
 @mcp.tool()
 def create_customer(name: str, industry: str | None = None, scale: str | None = None,
                     contact_name: str | None = None, contact_role: str | None = None,
-                    contact_phone: str | None = None) -> int:
+                    contact_phone: str | None = None, owner: str = "demo") -> int:
     """新建客户（含可选联系人），返回 customer_id。"""
-    return services.create_customer(name, owner="demo", industry=industry, scale=scale,
+    return services.create_customer(name, owner=owner, industry=industry, scale=scale,
                                     contact_name=contact_name, contact_role=contact_role,
                                     contact_phone=contact_phone)
 
@@ -42,9 +42,10 @@ def create_customer(name: str, industry: str | None = None, scale: str | None = 
 @mcp.tool()
 def log_followup(customer_id: int, content: str, intent: str | None = None,
                  deal_stage: str | None = None, amount: float | None = None,
-                 next_action: str | None = None, next_date: str | None = None) -> dict:
+                 next_action: str | None = None, next_date: str | None = None,
+                 owner: str = "demo") -> dict:
     """核心写入工具：写跟进 + 更新意向阶段/预算 + 自动建跟进任务。"""
-    return services.log_followup(customer_id, owner="demo", content=content, intent=intent,
+    return services.log_followup(customer_id, owner=owner, content=content, intent=intent,
                                  deal_stage=deal_stage, amount=amount,
                                  next_action=next_action, next_date=next_date)
 
@@ -59,9 +60,9 @@ def query_customers(owner: str | None = None, stage: str | None = None,
 
 
 @mcp.tool()
-def get_customer_timeline(customer_id: int) -> dict:
-    """客户信息 + 完整跟进时间线 + deal（离职交接/新人接手场景）。"""
-    return services.get_customer_timeline(customer_id)
+def get_customer_timeline(customer_id: int, owner: str = "demo") -> dict:
+    """客户信息 + 完整跟进时间线 + deal（离职交接/新人接手场景）。别人的客户会报错。"""
+    return services.get_customer_timeline(customer_id, owner=owner)
 
 
 @mcp.tool()

@@ -2,6 +2,7 @@
 
 所有模块都只 import 这里，不要各自 os.getenv——改一处、查一处、讲一处。
 """
+import json
 import os
 import sys
 from pathlib import Path
@@ -32,6 +33,20 @@ LLM_MODEL: str = os.getenv("LLM_MODEL", "glm-4-flash")
 # 让没有 Key 的人也能走完「抽取 → 确认卡片 → 写库」。
 LLM_MOCK: bool = os.getenv("LLM_MOCK", "").strip().lower() in ("1", "true", "yes", "on")
 
+# --- 多租户 / 最小鉴权 ---
+# X-Demo-Token -> owner 的映射。默认只有一个演示 token，保证 UI 开箱可用；
+# 想演示多租户：DEMO_USERS={"alice-token":"alice","bob-token":"bob"}
+_DEFAULT_USERS = {"demo-token": "demo"}
+_users_raw = os.getenv("DEMO_USERS", "").strip()
+DEMO_USERS: dict[str, str] = dict(_DEFAULT_USERS)
+if _users_raw:
+    try:
+        _parsed = json.loads(_users_raw)
+        if isinstance(_parsed, dict) and _parsed:
+            DEMO_USERS = {str(k): str(v) for k, v in _parsed.items()}
+    except ValueError:
+        pass  # 配坏了就退回默认 token，服务不至于起不来
+
 # --- 多供应商兜底 ---
 LLM_TIMEOUT: float = 60.0
 try:
@@ -45,8 +60,7 @@ _FALLBACK_RAW = os.getenv("LLM_FALLBACK_PROVIDERS", "[]").strip()
 LLM_FALLBACK_PROVIDERS: list[dict] = []
 if _FALLBACK_RAW:
     try:
-        import json as _json
-        parsed = _json.loads(_FALLBACK_RAW)
+        parsed = json.loads(_FALLBACK_RAW)
         if isinstance(parsed, list):
             LLM_FALLBACK_PROVIDERS = [p for p in parsed if isinstance(p, dict)]
     except ValueError:

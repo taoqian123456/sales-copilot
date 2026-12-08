@@ -42,7 +42,9 @@ _KEY_FIELDS_OLD = ["next_action"]
 
 _WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 
-CURRENT_OWNER = "demo"  # M4 之前固定；之后从会话上下文取
+def _owner(state) -> str:
+    """会话归属销售：由 main.py 从 X-Demo-Token 解析后写进图状态。"""
+    return state.get("owner") or "demo"
 
 
 def _today() -> tuple[str, str]:
@@ -94,7 +96,7 @@ def extract_node(state) -> dict:
     )
 
     name = (data.get("customer_name") or "").strip()
-    dup = services.find_customer(name) if name else []
+    dup = services.find_customer(name, owner=_owner(state)) if name else []
     amount = _to_amount(data.get("amount"))
 
     draft = {
@@ -234,7 +236,7 @@ def mcp_write_node(state) -> dict:
         "next_action": draft.get("next_action"),
         "next_date": _coerce_date(draft.get("next_date")),
     }
-    res = services.record_visit(payload, owner=CURRENT_OWNER, content=content,
+    res = services.record_visit(payload, owner=_owner(state), content=content,
                                 is_new=bool(state.get("is_new")))
 
     name = draft.get("customer_name") or f"客户#{res['customer_id']}"
@@ -263,12 +265,13 @@ def query_agent_node(state) -> dict:
     except Exception:
         logger.exception("查询参数解析失败，退化为无条件查询")
         data = {}
-    allowed = {k: data[k] for k in ("owner", "stage", "min_amount", "stagnant_days", "keyword")
+    allowed = {k: data[k] for k in ("stage", "min_amount", "stagnant_days", "keyword")
                if k in data and data[k] is not None}
+    owner = _owner(state)          # owner 不由模型决定，永远取会话上下文
     try:
-        rows = services.query_customers(**allowed)
+        rows = services.query_customers(owner=owner, **allowed)
     except ValueError:  # 模型给了非法 stage 等：参数校验在 services 内兜底
-        rows = services.query_customers()
+        rows = services.query_customers(owner=owner)
     return {"query_result": rows}
 
 

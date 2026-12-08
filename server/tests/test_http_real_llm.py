@@ -31,6 +31,7 @@ def test_real_llm_sse_confirm_roundtrip():
     from crm import services
 
     with TestClient(main_module.app) as client:
+        client.headers['X-Demo-Token'] = 'demo-token'   # 最小鉴权：token -> owner
         with client.stream(
             "POST",
             "/api/chat-stream?thread_id=real-http-1",
@@ -53,6 +54,7 @@ def test_real_llm_sse_confirm_roundtrip():
     assert interrupt["is_new"] is True
 
     with TestClient(main_module.app) as client:
+        client.headers['X-Demo-Token'] = 'demo-token'   # 最小鉴权：token -> owner
         r = client.post("/api/confirm?thread_id=real-http-1", json={"confirmed": True})
         assert r.status_code == 200
         body = r.json()
@@ -75,6 +77,7 @@ def test_real_llm_nl_query_through_http():
     )
 
     with TestClient(main_module.app) as client:
+        client.headers['X-Demo-Token'] = 'demo-token'   # 最小鉴权：token -> owner
         r = client.post(
             "/api/chat?thread_id=real-http-2",
             json={"message": "最近两周高意向但没跟进的客户有哪些"},
