@@ -1,0 +1,28 @@
+# SalesCopilot 后端镜像（FastAPI + CopilotKit 自托管 runtime）
+# 构建（在项目根目录执行）：
+#   docker build -f deploy/Dockerfile.server -t salescopilot-server .
+# 运行（本地，仅 127.0.0.1，不做公网暴露）：
+#   docker run --rm --name salescopilot-server -p 127.0.0.1:8000:8000 \
+#     -v ${PWD}/server/data:/app/server/data --env-file server/.env salescopilot-server
+FROM python:3.13-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONIOENCODING=utf-8 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+# 依赖先装（利用层缓存）；requirements 已在 server/ 锁定版本（mcp<2 等，勿升级）
+COPY server/requirements.txt server/requirements.txt
+RUN pip install --no-cache-dir -r server/requirements.txt
+
+# 代码
+COPY server/ server/
+
+# 数据卷：SQLite 放在 server/data（.env 里 DATABASE_PATH 指向它）
+VOLUME ["/app/server/data"]
+
+# 只监听容器内 8000；对外暴露由 compose/run 控制（默认 127.0.0.1）
+EXPOSE 8000
+
+CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
