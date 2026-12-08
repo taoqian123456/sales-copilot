@@ -4,14 +4,20 @@ import type { ConfirmDraft, ConfirmResponse, InterruptPayload, Reminder, TodayTa
 // 本地开发约定后端 uvicorn 起在 8000；部署时用 NEXT_PUBLIC_API_BASE 覆盖
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://127.0.0.1:8000";
 
+// 最小鉴权：后端把 X-Demo-Token 映射成 owner（多租户）。
+// 演示默认 token 与 server/settings.py::DEMO_USERS 的默认值一致；
+// 部署时用 NEXT_PUBLIC_DEMO_TOKEN 覆盖（构建期注入）。
+const DEMO_TOKEN = process.env.NEXT_PUBLIC_DEMO_TOKEN ?? "demo-token";
+const AUTH_HEADERS: Record<string, string> = { "X-Demo-Token": DEMO_TOKEN };
+
 export async function fetchTodayTasks(): Promise<TodayTask[]> {
-  const resp = await fetch(`${API_BASE}/api/today-tasks`);
+  const resp = await fetch(`${API_BASE}/api/today-tasks`, { headers: AUTH_HEADERS });
   if (!resp.ok) throw new Error(`today-tasks HTTP ${resp.status}`);
   return resp.json();
 }
 
 export async function fetchReminders(): Promise<Reminder[]> {
-  const resp = await fetch(`${API_BASE}/api/reminders`);
+  const resp = await fetch(`${API_BASE}/api/reminders`, { headers: AUTH_HEADERS });
   if (!resp.ok) throw new Error(`reminders HTTP ${resp.status}`);
   return resp.json();
 }
@@ -22,7 +28,7 @@ export async function postConfirm(
 ): Promise<ConfirmResponse> {
   const resp = await fetch(`${API_BASE}/api/confirm?thread_id=${encodeURIComponent(threadId)}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...AUTH_HEADERS },
     body: JSON.stringify(body),
   });
   if (!resp.ok) throw new Error(`confirm HTTP ${resp.status}`);
@@ -46,7 +52,7 @@ export async function streamChat(
     `${API_BASE}/api/chat-stream?thread_id=${encodeURIComponent(threadId)}`,
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...AUTH_HEADERS },
       body: JSON.stringify({ message }),
     },
   );

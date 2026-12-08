@@ -38,7 +38,12 @@ async function record(name, ok, detail = "") {
 }
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+// 最小鉴权：后端把 X-Demo-Token 映射成 owner。默认 token 与 DEMO_USERS 默认值一致。
+const DEMO_TOKEN = process.env.DEMO_TOKEN ?? "demo-token";
+const page = await browser.newPage({
+  viewport: { width: 1280, height: 900 },
+  extraHTTPHeaders: { "X-Demo-Token": DEMO_TOKEN },
+});
 page.setDefaultTimeout(90_000);
 
 try {
