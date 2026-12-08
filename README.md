@@ -1,6 +1,6 @@
 # SalesCopilot
 
-![pytest](https://img.shields.io/badge/pytest-32%20passed-brightgreen)
+![pytest](https://img.shields.io/badge/pytest-39%20passed-brightgreen)
 ![python](https://img.shields.io/badge/Python-3.13-3776AB)
 ![next](https://img.shields.io/badge/Next.js-16.4.6-black)
 ![node](https://img.shields.io/badge/Node-22-5FA04E)
@@ -11,10 +11,10 @@
 
 - **演示视频（2 分 27 秒，4.7 MB）**：[下载观看](docs/videos/SalesCopilot-演示-A版-final.mp4)（GitHub 不内嵌播放，打开后点 Download / View raw）
 - **一键起（副本库隔离，不污染演示数据）**：`powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1`
-- **测试**：`cd server && pytest` → 32 passed（不碰演示库）
+- **测试**：`cd server && pytest` → 39 passed（不碰演示库）
 - **浏览器 E2E**：`tests/e2e/`（Playwright，Track A 全链路可跑）
 
-> 规格与计划见父目录 `sales-copilot-docs/`（00-05，v1.1）；技术决策见 `docs/decisions.md`（18 条 ADR）。
+> 规格与计划见父目录 `sales-copilot-docs/`（00-05，v1.1）；技术决策见 `docs/decisions.md`（19 条 ADR）。
 > **阶段档案**见 `docs/phases/00-阶段索引.md`：每个阶段一份报告（做了什么 / 怎么做的 / 验收了什么 / 踩坑与教训 / 产物清单 / 下一步）。
 
 ## 演示快速开始（录屏/交付用）
@@ -56,7 +56,7 @@ $env:LLM_MOCK = "1"
 | M1（D1-D2） | 后端骨架：SQLite 数据层 + MCP Server(6 工具) + LangGraph 状态机 + FastAPI 服务 | ✅ 完成（2026-11-20） |
 | M2（D3-D7） | 录入链路打通：抽取 -> 追问 -> 确认卡片(HITL) -> 写库 -> 建任务 | ✅ 真实 LLM 已跑通（`scripts/e2e_real_demo.py`，2026-11-21） |
 | M3（D8-D14） | 录入侧做深：去重、驳回闭环、评估集起步 | 🟢 评估 4 轮迭代：抽取 **97.8%（44/45）**、查询 **100%（7/7）**（17 样本，真实 qwen-plus；README 评估表） |
-| M4（D15-D21） | 查询/推荐 + 主动扫描 + 前端(CopilotKit+shadcn) | 🟢 **Track A 浏览器级 E2E 全 PASS（Playwright+真实模型，截图存档）**；CopilotKit 版后端 `/graphql` 协议层已验证（协议测试 5 条，全套 32 条）；`/copilot` 浏览器点亮待 AG-UI broker（决策 15，留档） |
+| M4（D15-D21） | 查询/推荐 + 主动扫描 + 前端(CopilotKit+shadcn) | 🟢 **Track A 浏览器级 E2E 全 PASS（Playwright+真实模型，截图存档）**；CopilotKit 版后端 `/graphql` 协议层已验证（协议测试 5 条，全套 39 条）；`/copilot` 浏览器点亮待 AG-UI broker（决策 15，留档） |
 | M5（D22-D28） | 评估收敛 + 部署 + 演示视频 | 🟢 演示视频 **2:27** 已交付（`docs/videos/`）；一键起 / 分镜脚本 / 输入速查 / `deploy/` 部署件就绪（默认绑 loopback）；公网部署待确认 |
 
 ## 踩坑记录
@@ -110,7 +110,7 @@ Copy-Item .env.example .env                # 填你的 LLM_API_KEY
 .\.venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000
 #    验证：http://127.0.0.1:8000/health
 #    面板：http://127.0.0.1:8000/api/today-tasks
-# 6) 全量测试（32 项，不需要 LLM Key；conftest 强制临时库，绝不碰演示数据）
+# 6) 全量测试（39 项，不需要 LLM Key；conftest 强制临时库，绝不碰演示数据）
 .\.venv\Scripts\python.exe -m pytest
 # 7) 评估集（需要 LLM Key）：抽取字段准确率 + 查询参数准确率
 .\.venv\Scripts\python.exe -X utf8 eval\run_eval.py
@@ -205,5 +205,16 @@ LLM_FALLBACK_PROVIDERS=[
 
 - 验收单：`docs/delivery-checklist.md`（三条主链路 + 证据位置 + 未决项）
 - 阶段报告：`docs/phases/`（11 份，含根因分析与取舍）
-- 决策记录：`docs/decisions.md`（18 条 ADR）
+- 决策记录：`docs/decisions.md`（19 条 ADR）
 - 讲解稿：`docs/walkthrough-interview.md`（LangGraph / MCP / CopilotKit 三段的技术叙事）
+- 部署与运维：`docs/deploy.md`（启动、健康检查、备份恢复、升级回滚、排障）
+- 安全边界：`SECURITY.md`（密钥、鉴权、数据边界、未做的部分）
+
+## 运维与可观测性
+
+- **健康检查**：`GET /health` → `{"status":"ok","db":"ok","mode":"mock|real","version":"0.1.0"}`；
+  DB 不可达返回 **503**，可直接做存活探针。
+- **request_id 贯穿**：请求头带了就沿用、没带就生成，响应头回传 `X-Request-ID`，
+  日志里自动带 `request_id / thread_id / owner / node / status / duration_ms`。
+- **日志格式**：默认一行一条 JSON（`LOG_FORMAT=json`），本地调试可切 `text`。
+- **CORS**：默认只放行本地 3000，不再用 `*`（`CORS_ORIGINS` 可覆盖）。

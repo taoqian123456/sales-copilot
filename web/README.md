@@ -12,7 +12,7 @@ Next.js 16 App Router + TypeScript + Tailwind v4 + shadcn/ui，两条演示路�
 - ✅ CopilotKit 版：`app/copilot/page.tsx` + `components/CopilotActionCard.tsx`，
   直连 `http://127.0.0.1:8000/graphql`（`server/copilotkit_runtime.py`，自实现 GraphQL 协议，零 pip 依赖），
   `useCopilotAction` 的 `renderAndWaitForResponse` 复用 `ConfirmCard`
-- ✅ 构建通过（TS strict + 双路由 `/` `/copilot`）；后端 pytest 32/32
+- ✅ 构建通过（TS strict + 双路由 `/` `/copilot`）；后端 pytest 39/39
 - 🔬 剩余：`/copilot` 浏览器端到端（npm 1.89 客户端执行面走 AG-UI broker，见 `../docs/decisions.md` 决策 15）
 
 ## 技术栈（已锁定版本）

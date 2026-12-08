@@ -168,3 +168,16 @@
 - **落点**：`server/settings.py::DEMO_USERS`、`main.py::current_owner/_ensure_thread_owner`、
   `agent/state.py::owner`、`agent/nodes.py::_owner`、`crm/services.py::find_customer/get_customer_timeline`、
   `web/lib/api.ts`（请求头）、`tests/test_auth_and_tenant.py`（4 条）。
+## 19. 可观测性：request_id 贯穿 + JSON 日志 + 健康检查
+
+- **背景**：FDE 到客户现场第一问是"出问题你怎么定位"。原来只有 uvicorn 默认文本日志，
+  一次对话跨 6-8 个节点，没有关联键，没法把请求、会话、节点串起来。
+- **决定**：① `request_id` 中间件：请求头带 `X-Request-ID` 就沿用，否则生成，
+  响应头回传，并注入 ContextVar 供所有日志使用；② JSON 日志（`ts/level/logger/msg` +
+  `request_id/thread_id/owner/node/status/duration_ms`），`LOG_FORMAT=text` 可切回人读格式；
+  ③ `/health` 检 DB 连通性 + 返回 `mode`（mock/real）与版本，DB 挂返回 503；
+  ④ CORS 从 `*` 收紧为白名单（`CORS_ORIGINS`）。
+- **理由**：日志是给人查的；不能"按时间猜哪几行属于同一个请求"。
+  健康检查要能区分"进程活着"和"数据库可用"——这是存活探针与就绪探针的区别。
+- **落点**：`server/observability.py`、`main.py`（中间件 / `/health` / CORS）、
+  `tests/test_observability.py`、`docs/deploy.md`。
