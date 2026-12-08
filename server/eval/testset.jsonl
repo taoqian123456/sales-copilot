@@ -1,0 +1,17 @@
+{"type": "extract", "text": "今天见了某某科技的采购王经理，他们对我们的方案有兴趣，预算 50 万左右，下周三前给报价", "expect": {"customer_name": "某某科技", "contact_name": "王经理", "contact_role": "采购", "deal_stage": "方案报价", "amount": 500000, "next_action": "下周三前给报价"}}
+{"type": "extract", "text": "下午跟蓝海数据的张工远程会议，他们在比价，预算三十万，说月底前定", "expect": {"customer_name": "蓝海数据", "contact_name": "张工", "deal_stage": "方案报价", "amount": 300000}}
+{"type": "extract", "text": "今天主要是续约的事，跟磐石制造李总电话聊了二十分钟，对方说流程慢，让下周再约", "expect": {"customer_name": "磐石制造", "contact_name": "李总", "next_action": "下周再约"}}
+{"type": "extract", "text": "路过新芽教育，进去跟周主管聊了聊，他们对我们的培训系统挺感兴趣，想先试用", "expect": {"customer_name": "新芽教育", "contact_name": "周主管", "deal_stage": "需求确认", "needs": "试用培训系统"}}
+{"type": "extract", "text": "仁和药业的陈主任打来电话，预算大概八十万，希望我们这周五之前把正式方案发过去", "expect": {"customer_name": "仁和药业", "contact_name": "陈主任", "amount": 800000, "next_action": "这周五前发正式方案"}}
+{"type": "query", "text": "最近两周高意向但没跟进的客户", "expect_params": {"stagnant_days": 14, "stage": ["需求确认", "方案报价", "谈判"]}}
+{"type": "query", "text": "预算50万以上的客户有哪些", "expect_params": {"min_amount": 500000}}
+{"type": "query", "text": "查一下王经理的客户", "expect_params": {"keyword": "王经理"}}
+{"type": "query", "text": "云杉科技现在是什么阶段", "expect_params": {"keyword": "云杉科技"}}
+{"type": "extract", "text": "海川化工的联系人王建国刚给我打电话，说他手机13812340001，预算四十五万，让我把合同细节发过去", "expect": {"customer_name": "海川化工", "contact_name": "王建国", "contact_phone": "13812340001", "amount": 450000, "next_action": "发合同细节"}}
+{"type": "extract", "text": "晨光建材那边刚通知，这次选了别家，单子黄了", "expect": {"customer_name": "晨光建材", "deal_stage": "输单"}}
+{"type": "extract", "text": "云杉科技徐总回电，方案收到了，让这周四再通个电话细聊", "expect": {"customer_name": "云杉科技", "contact_name": "徐总", "next_action": "周四再通电话细聊"}}
+{"type": "query", "text": "明灯能源现在跟到哪个阶段了", "expect_params": {"keyword": "明灯能源"}}
+{"type": "query", "text": "最近一周没跟进过的客户", "expect_params": {"stagnant_days": 7}}
+{"type": "extract", "text": "下午跟华辰电子的钱总把合同细节过了一遍，就差盖章，预算六十三万，这周五前把盖章版寄出去", "expect": {"customer_name": "华辰电子", "contact_name": "钱总", "deal_stage": "谈判", "amount": 630000, "next_action": "这周五前寄盖章版"}}
+{"type": "extract", "text": "去卓远智能找李明聊了一小时，主要是介绍产品，他们没表态，我留了资料", "expect": {"customer_name": "卓远智能", "contact_name": "李明", "deal_stage": "初步接触", "next_action": null}}
+{"type": "extract", "text": "瑞吉物流的张经理说方案可以，让把预算从40万提到60万，月底前签合同", "expect": {"customer_name": "瑞吉物流", "contact_name": "张经理", "deal_stage": "谈判", "amount": 600000, "next_action": "月底前签合同"}}
