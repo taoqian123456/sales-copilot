@@ -16,8 +16,9 @@ import logging
 
 from openai import OpenAI
 
+from agent import mock_llm
 from settings import (LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, LLM_TIMEOUT,
-                      LLM_FALLBACK_PROVIDERS, MODEL_BASE_URL_PRESETS,
+                      LLM_FALLBACK_PROVIDERS, LLM_MOCK, MODEL_BASE_URL_PRESETS,
                       DEFAULT_BASE_URL)
 
 logger = logging.getLogger("salescopilot.llm")
@@ -74,9 +75,24 @@ def _attempt(provider: dict, system: str, user: str, temperature: float) -> str:
 # ---------- 对外接口 ----------
 
 def chat_text(system: str, user: str, temperature: float = 0.5) -> str:
-    """按 主 -> 兜底 -> ... 顺序尝试；全部失败抛 RuntimeError（列出各家原因）。"""
+    """按 主 -> 兜底 -> ... 顺序尝试；全部失败抛 RuntimeError（列出各家原因）。
+
+    LLM_MOCK=1 时直接走规则桩（不联网、不需要 Key，见 agent/mock_llm.py）。
+    """
+    if LLM_MOCK:
+        return mock_llm.respond(system, user)
+
+    providers = _providers()
+    if not any(p.get("api_key") for p in providers):
+        raise RuntimeError(
+            "没有可用的 LLM_API_KEY。请复制 server/.env.example 为 server/.env 并填入 Key；"
+            "只想看链路演示的话，设置环境变量 LLM_MOCK=1 走离线桩模型。"
+        )
+
     errors: list[str] = []
-    for provider in _providers():
+    for provider in providers:
+        if not provider.get("api_key"):
+            continue
         try:
             return _attempt(provider, system, user, temperature)
         except Exception as exc:  # 网络/鉴权/限流/5xx 都算，切下一个
@@ -101,5 +117,10 @@ def chat_json(system: str, user: str, temperature: float = 0.2) -> dict:
     try:
         return _parse_json(text)
     except json.JSONDecodeError:
+        logger.warning("JSON 解析失败，重试一次；原文前 120 字：%r", text[:120])
         text = chat_text(system, user, temperature)   # 重试 1 次
-        return _parse_json(text)
+        try:
+            return _parse_json(text)
+        except json.JSONDecodeError:
+            logger.error("JSON 重试仍失败；原文前 200 字：%r", text[:200])
+            raise

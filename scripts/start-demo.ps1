@@ -38,7 +38,12 @@ if (-not (Test-Path (Join-Path $webDir ".next"))) {
 }
 
 if (-not (Test-Path (Join-Path $serverDir ".env"))) {
-    Write-Host "提示：未找到 server\.env —— 请复制 .env.example 为 .env 并填入 LLM_API_KEY（否则主链路抽取/确认不可用）" -ForegroundColor Yellow
+    # 没有 Key 也能演示：走离线桩模型（规则生成，不联网、不花钱）
+    $env:LLM_MOCK = "1"
+    Write-Host "未找到 server\.env —— 已切换离线桩模型（LLM_MOCK=1）：主链路可演示，抽取结果为规则生成" -ForegroundColor Yellow
+    Write-Host "想要真实模型效果：复制 .env.example 为 .env 并填 LLM_API_KEY，然后重跑本脚本" -ForegroundColor Yellow
+} else {
+    $env:LLM_MOCK = "0"
 }
 
 # 1) 每次演示先用全新副本库（保护演示数据 crm.db —— 风险规则：不动原始库）

@@ -27,6 +27,11 @@ LLM_API_KEY: str = os.getenv("LLM_API_KEY", "")
 LLM_BASE_URL: str = os.getenv("LLM_BASE_URL", DEFAULT_BASE_URL)
 LLM_MODEL: str = os.getenv("LLM_MODEL", "glm-4-flash")
 
+# --- 离线演示模式 ---
+# LLM_MOCK=1 时不调任何模型，改用 agent/mock_llm.py 的规则桩，
+# 让没有 Key 的人也能走完「抽取 → 确认卡片 → 写库」。
+LLM_MOCK: bool = os.getenv("LLM_MOCK", "").strip().lower() in ("1", "true", "yes", "on")
+
 # --- 多供应商兜底 ---
 LLM_TIMEOUT: float = 60.0
 try:
