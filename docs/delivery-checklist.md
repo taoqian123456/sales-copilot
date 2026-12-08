@@ -18,7 +18,7 @@
 
 ## C. 自动化测试
 
-- pytest **26/26**（协议/图/HITL/真实模型 HTTP/信息契约）
+- pytest **32/32**（协议/图/HITL/真实模型 HTTP/信息契约）
 - `scripts/e2e_real_demo.py` 三动线 ✅；`scripts/e2e_copilotkit_protocol.py` 协议双程 ✅
 
 ## D. 前两端

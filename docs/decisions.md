@@ -132,3 +132,26 @@
 - **状态与取舍**：Track A（自绘 UI，REST/SSE 直连）已**浏览器级完整可用** = 演示主线；
   /copilot（CopilotKit 组件）后端协议层已验证，**浏览器内点亮需实现 AG-UI broker**
   （join+SSE 事件流，约 1-2 天工作量）——按演示交付优先级搁置，路线留档。
+## 16. 离线桩模式（`LLM_MOCK=1`）：让没有 Key 的人也能看到主链路
+
+- **背景**：README 写"冒烟不需要 Key"，但主链路（抽取 → 确认卡片）必须调模型；
+  面试官 clone 下来没有 Key，发一句话只会看到 500 —— 可演示性直接归零。
+- **决定**：新增 `agent/mock_llm.py`（按 Prompt 标题分派、返回结构合法的 JSON），
+  `LLM_MOCK=1` 时 `llm.chat_text()` 直接走它；`scripts/start-demo.ps1` 检测不到
+  `server/.env` 时自动开启并提示原因。
+- **理由**：可演示性优先于模拟精度。规则桩只保证"链路真实"（状态机、HITL、写库、建任务、
+  幂等护栏），**不冒充模型能力**；真实抽取效果仍以 `eval/` 的 17 条样本基线为准。
+- **落点**：`server/agent/mock_llm.py`、`settings.LLM_MOCK`、`agent/llm.py::chat_text`、
+  `scripts/start-demo.ps1`、`tests/test_mock_and_amount.py`。
+
+## 17. 写库原子性：一次拜访 = 一个事务
+
+- **背景**：原实现里 `create_customer` 与 `log_followup` 各开一个连接，第二步失败会留下
+  "有客户、没跟进"的孤儿数据；金额解析失败（"50万"）静默变成 `null`，卡片上看不出来。
+- **决定**：① `db.transaction()` + 所有 db 函数支持可选 `conn`，参与外层事务；
+  ② `services.record_visit()` 把建档 / 联系人 / 跟进 / 阶段金额 / 任务包进同一事务；
+  ③ `_to_amount` 统一换算 万/千/亿，解析失败由 `amount_warning` 在确认卡片上显式提示。
+- **理由**：写操作要么全成、要么全不成；错误必须可见，不能靠"数据看起来对"。
+- **落点**：`crm/db.py`、`crm/services.py::record_visit`、
+  `agent/nodes.py::mcp_write_node/_to_amount/_amount_warning`、
+  `web/components/ConfirmCard.tsx`、`tests/test_services.py::test_record_visit_*`。
