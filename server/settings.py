@@ -47,6 +47,18 @@ if _users_raw:
     except ValueError:
         pass  # 配坏了就退回默认 token，服务不至于起不来
 
+# --- 可观测性 ---
+LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO").upper()
+LOG_FORMAT: str = os.getenv("LOG_FORMAT", "json").strip().lower()   # json | text
+APP_VERSION: str = os.getenv("APP_VERSION", "0.1.0")
+
+# --- CORS（默认只放行本地前端，不再用 *）---
+CORS_ORIGINS: list[str] = [
+    o.strip() for o in os.getenv(
+        "CORS_ORIGINS", "http://127.0.0.1:3000,http://localhost:3000"
+    ).split(",") if o.strip()
+]
+
 # --- 多供应商兜底 ---
 LLM_TIMEOUT: float = 60.0
 try:
