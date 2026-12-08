@@ -1,0 +1,13 @@
+{
+  "name": "sales-copilot-e2e",
+  "private": true,
+  "type": "module",
+  "description": "SalesCopilot 浏览器端到端（Playwright）：Track A 默认跑，CopilotKit 页需 --copilot",
+  "scripts": {
+    "e2e": "node e2e.mjs",
+    "e2e:copilot": "node e2e.mjs --copilot"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
+}
