@@ -155,3 +155,16 @@
 - **落点**：`crm/db.py`、`crm/services.py::record_visit`、
   `agent/nodes.py::mcp_write_node/_to_amount/_amount_warning`、
   `web/components/ConfirmCard.tsx`、`tests/test_services.py::test_record_visit_*`。
+## 18. 多租户与最小鉴权：owner 从 token 来，不由模型发挥
+
+- **背景**：原来 `owner` 写死 `demo`，查询只按传入参数过滤——To B 场景第一问就是
+  "客户 A 能不能看到客户 B 的数据"。这不是"以后再说"的问题，而是数据边界。
+- **决定**：① 每个 `/api/*` 带 `X-Demo-Token`，`settings.DEMO_USERS` 映射成 owner，
+  无效 token → 401；② owner 随消息写进图状态（`AgentState.owner`），查询/写库/提醒/去重
+  全部按它过滤，模型不参与；③ 会话归属校验：拿别人的 `thread_id` 确认 → 403；
+  ④ `/api/customers/{id}` 跨租户 → 403、不存在 → 404；⑤ 去重按 owner 查。
+- **理由**：权限是"过滤条件 + 归属校验"，不是 UI 上的一个账号名。演示级认证也要把
+  这条链跑通，面试时才能讲清楚"换 JWT 时改哪里"。
+- **落点**：`server/settings.py::DEMO_USERS`、`main.py::current_owner/_ensure_thread_owner`、
+  `agent/state.py::owner`、`agent/nodes.py::_owner`、`crm/services.py::find_customer/get_customer_timeline`、
+  `web/lib/api.ts`（请求头）、`tests/test_auth_and_tenant.py`（4 条）。

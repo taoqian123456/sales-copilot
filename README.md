@@ -14,7 +14,7 @@
 - **测试**：`cd server && pytest` → 32 passed（不碰演示库）
 - **浏览器 E2E**：`tests/e2e/`（Playwright，Track A 全链路可跑）
 
-> 规格与计划见父目录 `sales-copilot-docs/`（00-05，v1.1）；技术决策见 `docs/decisions.md`（17 条 ADR）。
+> 规格与计划见父目录 `sales-copilot-docs/`（00-05，v1.1）；技术决策见 `docs/decisions.md`（18 条 ADR）。
 > **阶段档案**见 `docs/phases/00-阶段索引.md`：每个阶段一份报告（做了什么 / 怎么做的 / 验收了什么 / 踩坑与教训 / 产物清单 / 下一步）。
 
 ## 演示快速开始（录屏/交付用）
@@ -121,13 +121,35 @@ Copy-Item .env.example .env                # 填你的 LLM_API_KEY
 对话接口（M4 前端接入前先用 curl 验证链路）：
 
 ```powershell
+# 所有 /api/* 都要带 X-Demo-Token（后端把它映射成 owner，见「多租户与最小鉴权」）
 # 发一条拜访记录（会走到 confirm 中断，返回"等待确认"）
-curl.exe -X POST "http://127.0.0.1:8000/api/chat?thread_id=demo-1" -H "Content-Type: application/json" -d '{"message":"今天见了某某科技的采购王经理，他们对方案有兴趣，预算50万左右，下周三前给报价"}'
+curl.exe -X POST "http://127.0.0.1:8000/api/chat?thread_id=demo-1" -H "Content-Type: application/json" -H "X-Demo-Token: demo-token" -d '{"message":"今天见了某某科技的采购王经理，他们对方案有兴趣，预算50万左右，下周三前给报价"}'
 # 确认（body 即 respond 内容；thread_id 不变）
-curl.exe -X POST "http://127.0.0.1:8000/api/confirm?thread_id=demo-1" -H "Content-Type: application/json" -d '{"confirmed":true}'
+curl.exe -X POST "http://127.0.0.1:8000/api/confirm?thread_id=demo-1" -H "Content-Type: application/json" -H "X-Demo-Token: demo-token" -d '{"confirmed":true}'
 # 流式版（M4 前端用它）：SSE，event: node / interrupt / done
-curl.exe -N -X POST "http://127.0.0.1:8000/api/chat-stream?thread_id=demo-2" -H "Content-Type: application/json" -d '{"message":"今天见了蓝海数据的张工"}'
+curl.exe -N -X POST "http://127.0.0.1:8000/api/chat-stream?thread_id=demo-2" -H "Content-Type: application/json" -H "X-Demo-Token: demo-token" -d '{"message":"今天见了蓝海数据的张工"}'
 ```
+
+## 多租户与最小鉴权
+
+每个 `/api/*` 请求都要带 `X-Demo-Token`，后端把它映射成 `owner`（销售），
+查询 / 写库 / 提醒 / 去重全部按这个 owner 过滤：
+
+```powershell
+# 默认只有一个演示 token（与前端 lib/api.ts 的默认值一致）
+curl.exe -H "X-Demo-Token: demo-token" http://127.0.0.1:8000/api/today-tasks
+
+# 演示两个租户：起服务前设置映射，之后 alice / bob 各用各的 token
+$env:DEMO_USERS='{"tok-alice":"alice","tok-bob":"bob"}'
+```
+
+- 映射在 `settings.py::DEMO_USERS`（默认 `{"demo-token": "demo"}`），无效 token → **401**；
+- 会话归属校验：拿别人的 `thread_id` 继续聊或确认 → **403**（`main.py::_ensure_thread_owner`）；
+- 客户详情 `/api/customers/{id}` 跨租户 → **403**，不存在 → 404；
+- 去重按 owner 做（`find_customer(..., owner=...)`）：A 销售不会命中 B 销售的客户。
+
+> 这是**演示级**认证：没有密码、会话、角色权限，只把「谁的数据」从写死变成可验证的输入。
+> 生产应替换成 JWT/OAuth + RBAC，并把 `/graphql`（CopilotKit runtime）也纳入同一套鉴权。
 
 ## 模型配置
 
@@ -171,7 +193,7 @@ LLM_FALLBACK_PROVIDERS=[
 
 ## 已知边界（当前是演示版，不是生产系统）
 
-- **单用户 demo**：`owner` 固定 `demo`，无登录/鉴权/多租户；To B 上线前要换成会话上下文 + 权限模型。
+- **鉴权是演示级**：`X-Demo-Token` 静态映射到 owner，没有密码/会话/角色权限；生产要换 JWT/OAuth + RBAC，并覆盖 `/graphql`。
 - **状态在内存**：`MemorySaver` 只在本进程有效，服务重启会丢 HITL 线程；多 worker 需换 Postgres checkpointer。
 - **SQLite 单机**：演示量级（30 客户 / 90 条跟进）够用，并发写与迁移要换 PostgreSQL。
 - **提醒是"按需计算"**：打开页面才扫描，未接定时推送（APScheduler 已在依赖里，`services.build_reminders` 接口已留好）。
@@ -183,5 +205,5 @@ LLM_FALLBACK_PROVIDERS=[
 
 - 验收单：`docs/delivery-checklist.md`（三条主链路 + 证据位置 + 未决项）
 - 阶段报告：`docs/phases/`（11 份，含根因分析与取舍）
-- 决策记录：`docs/decisions.md`（17 条 ADR）
+- 决策记录：`docs/decisions.md`（18 条 ADR）
 - 讲解稿：`docs/walkthrough-interview.md`（LangGraph / MCP / CopilotKit 三段的技术叙事）
