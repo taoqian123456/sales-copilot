@@ -1,0 +1,24 @@
+# Python
+.venv/
+.copilotkit-explore/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
+# 浏览器 E2E 临时产物（脚本本身在 tests/e2e/，会入库）
+.e2e-browser/
+tests/e2e/shots/
+
+# 环境与数据（含密钥，绝不入库）
+.env
+server/data/*.db
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+
+# 系统
+.DS_Store
+Thumbs.db
