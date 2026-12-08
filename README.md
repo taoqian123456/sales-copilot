@@ -9,7 +9,7 @@
 
 ![确认卡片（HITL）](docs/screenshots/trackA-card.png)
 
-- **演示视频（2 分 27 秒）**：[docs/videos/SalesCopilot-演示-A版-final.mp4](docs/videos/SalesCopilot-演示-A版-final.mp4)
+- **演示视频（2 分 27 秒，4.7 MB）**：[下载观看](docs/videos/SalesCopilot-演示-A版-final.mp4)（GitHub 不内嵌播放，打开后点 Download / View raw）
 - **一键起（副本库隔离，不污染演示数据）**：`powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1`
 - **测试**：`cd server && pytest` → 26 passed（不碰演示库）
 - **浏览器 E2E**：`tests/e2e/`（Playwright，Track A 全链路可跑）
