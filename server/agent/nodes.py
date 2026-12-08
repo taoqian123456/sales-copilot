@@ -11,6 +11,8 @@
 说明：owner 目前写死 'demo'，M4 接登录后从会话上下文取（docs/04 原则 4）。
 """
 import json
+import logging
+import re
 from datetime import date
 
 from langchain_core.messages import AIMessage, HumanMessage
@@ -23,6 +25,8 @@ except ImportError:  # pragma: no cover
 from crm import services
 from agent import llm
 from agent.prompts import load_prompt
+
+logger = logging.getLogger("salescopilot.nodes")
 
 # 缺字段时的中文标签（clarify 提问用）
 _FIELD_LABELS = {
@@ -91,6 +95,7 @@ def extract_node(state) -> dict:
 
     name = (data.get("customer_name") or "").strip()
     dup = services.find_customer(name) if name else []
+    amount = _to_amount(data.get("amount"))
 
     draft = {
         "customer_name": name,
@@ -102,7 +107,9 @@ def extract_node(state) -> dict:
         "needs": data.get("needs"),
         "intent": data.get("intent"),
         "deal_stage": data.get("deal_stage") if data.get("deal_stage") else None,
-        "amount": _to_amount(data.get("amount")),
+        "amount": amount,
+        # 原始金额解析失败时给确认卡片一个显式提示，不再静默丢成 null
+        "amount_warning": _amount_warning(data.get("amount"), amount),
         "next_action": data.get("next_action"),
         "next_date": data.get("next_date"),
     }
@@ -141,6 +148,7 @@ def merge_node(state) -> dict:
     try:
         data = llm.chat_json(system, "")
     except Exception:
+        logger.exception("merge 节点解析失败，保留原草稿（不打断对话）")
         data = {}
     for key, val in data.items():
         if key in _KEY_FIELDS_NEW + _KEY_FIELDS_OLD and val:
@@ -205,39 +213,34 @@ def revise_node(state) -> dict:
 
 
 def mcp_write_node(state) -> dict:
-    """确认通过 -> 写库 + 自动建任务（调 services，与 MCP 工具同一份实现）。
+    """确认通过 -> 原子写库（客户/联系人/跟进/任务同一事务）+ 自动建任务。
     written 护栏：同一个线程重复确认（前端连点/脚本重复 resume）不产生二次入库。"""
     if state.get("written"):
         return {"messages": [AIMessage(content="这条记录已经入库了，无需重复确认。")]}
 
     draft = state["draft"]
     content = latest_user_text(state)
+    payload = {
+        "customer_name": draft.get("customer_name"),
+        "customer_id": draft.get("customer_id"),
+        "contact_name": draft.get("contact_name"),
+        "contact_role": draft.get("contact_role"),
+        "contact_phone": draft.get("contact_phone"),
+        "industry": draft.get("industry"),
+        "scale": draft.get("scale"),
+        "intent": draft.get("intent"),
+        "deal_stage": _coerce_stage(draft.get("deal_stage")),
+        "amount": _to_amount(draft.get("amount")),
+        "next_action": draft.get("next_action"),
+        "next_date": _coerce_date(draft.get("next_date")),
+    }
+    res = services.record_visit(payload, owner=CURRENT_OWNER, content=content,
+                                is_new=bool(state.get("is_new")))
 
-    if state.get("is_new"):
-        customer_id = services.create_customer(
-            draft["customer_name"], owner=CURRENT_OWNER,
-            industry=draft.get("industry"), scale=draft.get("scale"),
-            contact_name=draft.get("contact_name"),
-            contact_role=draft.get("contact_role"),
-            contact_phone=draft.get("contact_phone"),
-        )
-        name = draft["customer_name"]
-    else:
-        customer_id = draft["customer_id"]
-        name = draft["customer_name"] or f"客户#{customer_id}"
-
-    res = services.log_followup(
-        customer_id, CURRENT_OWNER, content,
-        intent=draft.get("intent"),
-        deal_stage=_coerce_stage(draft.get("deal_stage")),
-        amount=_to_amount(draft.get("amount")),
-        next_action=draft.get("next_action"),
-        next_date=_coerce_date(draft.get("next_date")),
-    )
-
+    name = draft.get("customer_name") or f"客户#{res['customer_id']}"
     reply = f"已记录【{name}】的跟进"
     if res["task_created"]:
-        reply += f"，并创建了任务：{draft['next_action']}（{draft['next_date']}）"
+        reply += f"，并创建了任务：{payload['next_action']}（{payload['next_date']}）"
     return {"messages": [AIMessage(content=reply + "。")], "written": True}
 
 
@@ -258,6 +261,7 @@ def query_agent_node(state) -> dict:
     try:
         data = llm.chat_json(load_prompt("query"), latest_user_text(state))
     except Exception:
+        logger.exception("查询参数解析失败，退化为无条件查询")
         data = {}
     allowed = {k: data[k] for k in ("owner", "stage", "min_amount", "stagnant_days", "keyword")
                if k in data and data[k] is not None}
@@ -287,6 +291,7 @@ def recommend_node(state) -> dict:
         )
         recs = data.get("recommendations", [])
     except Exception:
+        logger.exception("推荐话术生成失败，退化为基础文案")
         recs = [{"customer_id": c["customer_id"], "name": c["name"],
                  "reason": f"停滞 {c.get('stagnant_days')} 天未跟进", "script": ""} for c in cards]
 
@@ -297,13 +302,28 @@ def recommend_node(state) -> dict:
 
 # ---------- 兜底工具函数 ----------
 
+_UNIT_FACTORS = {"亿": 1e8, "万": 1e4, "千": 1e3, "元": 1.0}
+
+
 def _to_amount(v) -> float | None:
-    if v in (None, "", "null"):
+    """金额归一化：50万 / 8千 / 1.2亿 / 50,000 / 500000 统一换算成"元"。
+    无法识别返回 None —— 由 _amount_warning 在确认卡片上提示，不静默吞掉。"""
+    if v in (None, "", "null") or isinstance(v, bool):
         return None
-    try:
-        return float(str(v).replace(",", ""))
-    except (TypeError, ValueError):
+    if isinstance(v, (int, float)):
+        return float(v)
+    s = str(v).strip().replace(",", "").replace("，", "").replace("￥", "").replace("¥", "")
+    m = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)\s*(亿|万|千|元)?", s)
+    if not m:
         return None
+    return float(m.group(1)) * _UNIT_FACTORS[m.group(2) or "元"]
+
+
+def _amount_warning(raw, parsed) -> str | None:
+    """模型给了金额但解析不出来时，回一个能在卡片上显示的原因。"""
+    if parsed is not None or raw in (None, "", "null"):
+        return None
+    return f"金额「{raw}」无法识别，请手动填写"
 
 
 def _coerce_stage(v: str | None) -> str | None:

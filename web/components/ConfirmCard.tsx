@@ -69,7 +69,12 @@ export function ConfirmCard({
   const missingSet = useMemo(() => new Set(missing ?? []), [missing]);
 
   const set = (key: keyof ConfirmDraft, value: string | number | null) =>
-    setEdited((d) => ({ ...d, [key]: value }));
+    setEdited((d) => ({
+      ...d,
+      [key]: value,
+      // 用户手动改了金额，就清掉"无法识别"的提示
+      ...(key === "amount" ? { amount_warning: null } : null),
+    }));
 
   // 文本字段行
   const textRow = (key: keyof ConfirmDraft, label: string, placeholder?: string) => {
@@ -164,6 +169,11 @@ export function ConfirmCard({
         </div>
       )}
       <CardContent className="space-y-4">
+        {edited.amount_warning && (
+          <div className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200">
+            ⚠️ {edited.amount_warning}
+          </div>
+        )}
         {isNew && (
           <div className="space-y-2">
             <div className="text-xs font-semibold text-muted-foreground">客户建档</div>

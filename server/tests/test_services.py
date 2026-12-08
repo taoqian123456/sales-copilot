@@ -104,6 +104,36 @@ def test_scan_stagnant_excludes_closed_stages():
     assert won not in reminder_ids and lost not in reminder_ids
 
 
+def test_record_visit_is_atomic(monkeypatch):
+    """写库是原子的：中途失败整体回滚，不留「有客户、没跟进」的孤儿数据。"""
+    from crm import db
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("模拟第 3 步写跟进失败")
+
+    monkeypatch.setattr(db, "insert_followup", boom)
+
+    with pytest.raises(RuntimeError):
+        services.record_visit(
+            {"customer_name": "原子测试客户", "deal_stage": "方案报价", "amount": 1000,
+             "next_action": "跟进", "next_date": None},
+            owner="demo", content="今天见了原子测试客户", is_new=True,
+        )
+
+    assert services.find_customer("原子测试客户") == []      # 客户没留下
+    assert db._fetch_one("SELECT COUNT(*) AS n FROM contacts")["n"] == 0   # 联系人也没留下
+
+
+def test_record_visit_writes_all_rows():
+    res = services.record_visit(
+        {"customer_name": "原子成功客户", "deal_stage": "需求确认", "amount": 200000,
+         "next_action": "发方案", "next_date": None},
+        owner="demo", content="今天见了原子成功客户，聊了需求", is_new=True,
+    )
+    assert res["customer_id"] > 0 and res["task_created"] is True
+    assert services.find_customer("原子成功客户")[0]["id"] == res["customer_id"]
+
+
 def test_build_reminders_merges_stagnant_and_due():
     cid = services.create_customer("绿洲环保")
     services.log_followup(

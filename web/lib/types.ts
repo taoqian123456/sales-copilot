@@ -22,6 +22,8 @@ export interface ConfirmDraft {
   intent?: string | null;
   deal_stage?: DealStage | null;
   amount?: number | null;
+  /** 模型给的金额解析不出来时的提示（后端 nodes.py::_amount_warning） */
+  amount_warning?: string | null;
   next_action?: string | null;
   next_date?: string | null;
 }

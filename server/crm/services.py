@@ -19,9 +19,9 @@ HIGH_INTENT_STAGES = ("需求确认", "方案报价", "谈判")
 CLOSED_STAGES = ("赢单", "输单")
 
 
-def find_customer(name: str) -> list[dict]:
+def find_customer(name: str, conn=None) -> list[dict]:
     """写库前去重、判 is_new。精确命中 100 分，包含匹配 60 分（粗打分即可）。"""
-    rows = db.find_customers_by_name(name)
+    rows = db.find_customers_by_name(name, conn=conn)
     out = []
     for r in rows:
         score = 100 if r["name"] == name else 60
@@ -42,38 +42,73 @@ def _validate_stage(stage: str | list[str] | None):
 
 def create_customer(name: str, owner: str = "demo", industry: str | None = None,
                     scale: str | None = None, contact_name: str | None = None,
-                    contact_role: str | None = None, contact_phone: str | None = None) -> int:
+                    contact_role: str | None = None, contact_phone: str | None = None,
+                    conn=None) -> int:
     """新建客户（is_new=True 时调用）。联系人随客户一起建。"""
     if not name or not name.strip():
         raise ValueError("客户名不能为空")
-    cid = db.insert_customer(name.strip(), industry, scale, owner)
+    cid = db.insert_customer(name.strip(), industry, scale, owner, conn=conn)
     if contact_name:
-        db.insert_contact(cid, contact_name.strip(), contact_role, contact_phone)
+        db.insert_contact(cid, contact_name.strip(), contact_role, contact_phone, conn=conn)
     return cid
 
 
 def log_followup(customer_id: int, owner: str, content: str, intent: str | None = None,
                  deal_stage: str | None = None, amount: float | None = None,
                  next_action: str | None = None, next_date: str | None = None,
-                 created_at: str | None = None) -> dict:
+                 created_at: str | None = None, conn=None) -> dict:
     """核心写入工具（粗粒度原则）：一条调用完成
     写跟进 + 确保/更新 deal + 自动建任务。返回结构化结果供 Agent 说人话。
-    created_at 仅种子脚本/测试回填历史时间线用，MCP 工具不暴露。"""
+    created_at 仅种子脚本/测试回填历史时间线用，MCP 工具不暴露。
+    conn 由调用方传入时表示"参与外层事务"（见 record_visit）。"""
     deal_stage = _validate_stage(deal_stage)
-    deal = db.get_deal_by_customer(customer_id)
+    deal = db.get_deal_by_customer(customer_id, conn=conn)
     if deal is None:
-        deal_id = db.insert_deal(customer_id, None, deal_stage or "初步接触", amount)
+        deal_id = db.insert_deal(customer_id, None, deal_stage or "初步接触", amount, conn=conn)
     else:
         deal_id = deal["id"]
-        db.update_deal(customer_id, deal_stage, amount)
+        db.update_deal(customer_id, deal_stage, amount, conn=conn)
 
     fid = db.insert_followup(customer_id, deal_id, owner, content, intent, next_action,
-                             next_date, created_at=created_at)
+                             next_date, created_at=created_at, conn=conn)
 
     task_id = None
     if next_action:
-        task_id = db.insert_task(customer_id, owner, next_action, next_date)
+        task_id = db.insert_task(customer_id, owner, next_action, next_date, conn=conn)
     return {"followup_id": fid, "task_id": task_id, "task_created": task_id is not None}
+
+
+def record_visit(draft: dict, owner: str, content: str, is_new: bool) -> dict:
+    """一次拜访记录**原子落库**：新客建档（含联系人）+ 写跟进 + 更新阶段/金额 + 建任务。
+
+    全部在同一个事务里：任一步失败整体回滚，不会留下"有客户、没跟进"的孤儿数据。
+    入参 draft 里的 deal_stage/amount/next_date 需已由调用方归一化（见 agent/nodes.py）。
+    """
+    with db.transaction() as conn:
+        if is_new:
+            customer_id = create_customer(
+                draft["customer_name"], owner=owner,
+                industry=draft.get("industry"), scale=draft.get("scale"),
+                contact_name=draft.get("contact_name"),
+                contact_role=draft.get("contact_role"),
+                contact_phone=draft.get("contact_phone"),
+                conn=conn,
+            )
+        else:
+            customer_id = draft.get("customer_id")
+            if not customer_id:
+                raise ValueError("既有客户缺少 customer_id，无法写跟进")
+
+        res = log_followup(
+            customer_id, owner, content,
+            intent=draft.get("intent"),
+            deal_stage=draft.get("deal_stage"),
+            amount=draft.get("amount"),
+            next_action=draft.get("next_action"),
+            next_date=draft.get("next_date"),
+            conn=conn,
+        )
+    return {"customer_id": customer_id, **res}
 
 
 def query_customers(owner: str | None = None, stage: str | None = None,
