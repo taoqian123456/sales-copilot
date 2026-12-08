@@ -1,0 +1,59 @@
+"""全局配置：从环境变量 / server/.env 读取。
+
+所有模块都只 import 这里，不要各自 os.getenv——改一处、查一处、讲一处。
+"""
+import os
+import sys
+from pathlib import Path
+
+# 把 server/ 目录加进 sys.path。
+# 入口文件（mcp_server/server.py、scripts/*.py 等）被直接 python xxx.py 执行时
+# sys.path[0] 是脚本所在目录而不是 server/，这里统一兜底一次（幂等）。
+SERVER_DIR = Path(__file__).resolve().parent
+if str(SERVER_DIR) not in sys.path:
+    sys.path.insert(0, str(SERVER_DIR))
+
+# dotenv：server/.env（不需要也能跑，Key 为空时冒烟脚本不受影响）
+try:
+    from dotenv import load_dotenv
+    load_dotenv(SERVER_DIR / ".env")
+except ImportError:  # 依赖未装完时模块也要能 import
+    pass
+
+# --- LLM 主供应商（OpenAI 兼容协议，GLM / DeepSeek / 百炼可选） ---
+DEFAULT_BASE_URL = "https://open.bigmodel.cn/api/paas/v4"   # 改默认地址时同步改这里
+
+LLM_API_KEY: str = os.getenv("LLM_API_KEY", "")
+LLM_BASE_URL: str = os.getenv("LLM_BASE_URL", DEFAULT_BASE_URL)
+LLM_MODEL: str = os.getenv("LLM_MODEL", "glm-4-flash")
+
+# --- 多供应商兜底 ---
+LLM_TIMEOUT: float = 60.0
+try:
+    LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "60"))
+except ValueError:
+    pass
+
+# 兜底供应商列表（JSON），例：
+# LLM_FALLBACK_PROVIDERS=[{"api_key":"sk-...","base_url":"https://dashscope.aliyuncs.com/compatible-mode/v1","model":"qwen-plus"}]
+_FALLBACK_RAW = os.getenv("LLM_FALLBACK_PROVIDERS", "[]").strip()
+LLM_FALLBACK_PROVIDERS: list[dict] = []
+if _FALLBACK_RAW:
+    try:
+        import json as _json
+        parsed = _json.loads(_FALLBACK_RAW)
+        if isinstance(parsed, list):
+            LLM_FALLBACK_PROVIDERS = [p for p in parsed if isinstance(p, dict)]
+    except ValueError:
+        pass  # 配坏了就只用主供应商，README 有格式说明
+
+# 模型名前缀 -> 官方 OpenAI 兼容地址（base_url 自动识别用）
+MODEL_BASE_URL_PRESETS: dict[str, str] = {
+    "qwen": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "deepseek": "https://api.deepseek.com",
+    "glm": DEFAULT_BASE_URL,
+}
+
+# --- 数据库 ---
+DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(SERVER_DIR / "data" / "crm.db")))
+DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)

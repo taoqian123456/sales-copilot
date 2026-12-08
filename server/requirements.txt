@@ -1,0 +1,13 @@
+# 未锁版本：安装后记录实际版本（pip freeze），Lock 到项目交付时再做
+# 注意：mcp 已出 2.x（FastMCP 改名 MCPServer，API 大改）。本项目用 v1 写法
+# （与主流文档/教程一致），锁 <2；哪天要升级，先看迁移指南再动 server.py。
+fastapi
+uvicorn[standard]
+langgraph
+langchain-core
+mcp>=1.2,<2
+openai
+apscheduler
+pydantic
+pydantic-settings
+python-dotenv
