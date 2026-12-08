@@ -26,7 +26,9 @@ COPY --from=builder /app/package.json /app/.npmrc ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
-COPY --from=builder /app/next.config.ts /app/tsconfig.json /app/postcss.config.mjs ./
+# 注意：本项目没有 postcss.config.mjs —— Tailwind v4 由 next.config.ts 的
+# turbopack loader 接管；不要 COPY 不存在的文件，否则 docker build 会在这一步失败。
+COPY --from=builder /app/next.config.ts /app/tsconfig.json ./
 
 EXPOSE 3000
 CMD ["npm", "run", "start", "--", "-p", "3000"]

@@ -1,0 +1,31 @@
+# Docker 构建上下文：只保留构建需要的源码
+# 没有这个文件时，node_modules/.venv/.next 会被整包发给 daemon（约 1.5 GB），
+# 而且 server/.env 也会进入构建上下文 —— 密钥不该离开本机。
+
+.git
+.gitignore
+.github
+
+# 密钥与数据
+.env
+**/.env
+server/data
+**/*.db
+
+# Python 依赖与缓存
+server/.venv
+server/.copilotkit-explore
+**/__pycache__
+**/*.pyc
+server/.pytest_cache
+
+# Node 依赖与构建产物
+web/node_modules
+web/.next
+web/out
+tests/e2e/node_modules
+.e2e-browser
+
+# 文档与演示素材（镜像不需要）
+docs
+*.md
