@@ -5,6 +5,7 @@ conftest 的 autouse fixture 已把 DATABASE_PATH 指到每测试独立的临时
 没有 LLM Key 时自动跳过（有 Key 时才是真的在验证）。
 """
 import json
+import os
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,7 +13,15 @@ from fastapi.testclient import TestClient
 import main as main_module
 from settings import LLM_API_KEY
 
-pytestmark = pytest.mark.skipif(not LLM_API_KEY, reason="需要 server/.env 里的 LLM_API_KEY")
+# 默认跳过：只有「有 Key」+「显式开启」才跑。
+# 只判断 Key 存在是不够的——Key 在但网络不通时，这两条会红，且红得毫无信息量。
+pytestmark = [
+    pytest.mark.real_llm,
+    pytest.mark.skipif(
+        not (LLM_API_KEY and os.getenv("RUN_REAL_LLM") == "1"),
+        reason="真实模型测试默认跳过：需要 LLM_API_KEY 且设置 RUN_REAL_LLM=1",
+    ),
+]
 
 
 def _parse_sse(raw: str) -> list[tuple[str, dict]]:
