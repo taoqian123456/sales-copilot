@@ -22,3 +22,8 @@ out/
 # 系统
 .DS_Store
 Thumbs.db
+# 测试产物
+report.html
+.coverage
+htmlcov/
+allure-results/
