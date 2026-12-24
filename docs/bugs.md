@@ -49,21 +49,24 @@
 3. `POST /api/confirm?thread_id=rs-1 {"confirmed":true}`
 4. 再调一次 confirm
 
-**实际**（实测）：
+**实际**（真实进程重启实测，2026-12-24）：
 ```
-chat       -> awaiting_confirm
-confirm#1  -> 200 awaiting_confirm   ← 卡片又弹回来，无任何提示
-confirm#2  -> 200 done               ← 第二次才落库
-confirm#3  -> 200 done               ← 幂等，不重复写
-DB rows    -> 1
+chat       -> awaiting_confirm          （卡片正常弹出）
+# 杀掉 uvicorn 进程 → 重新启动
+confirm#1  -> 200 done  reply="我是销售助理。发一段拜访记录…"   ← 不是报错，是一条闲聊回复
+confirm#2  -> 200 done  reply="我是销售助理。发一段拜访记录…"
+DB rows    -> 0                          ← 一条都没写
 ```
-**预期**：重启后应明确告知"会话已失效，请重新提交"，而不是静默重放一个待确认卡片。
+**预期**：重启后 confirm 应返回 409 / 可读的"会话已失效，请重新提交"，且不能返回 `done`。
 
-**根因**：`MemorySaver` 重启即丢；`resume()` 对不存在线程的 `Command(resume=...)` 会从入口重跑整张图，于是重新走到 `confirm` 节点再次 `interrupt`。
-**修复建议**：① 换 Postgres/Redis checkpointer（根治）；② 短期在 `resume` 前校验状态存在，缺失则返回 409 + 可读错误。
-**回归**：`HITL-009`（待自动化）——断言重启后 confirm 返回 409/可读错误，且不出现 `awaiting_confirm`。
+**根因**：`MemorySaver` 重启即丢。`resume()` 用 `Command(resume=...)` 调 `graph.invoke`，线程不存在时 LangGraph 从入口重跑，但**没有用户消息**，`router` 对空输入判成 `chat` → 走 `chat_reply` → 返回 200 `done` + 固定话术，写库分支根本没进入。
 
-**面试一句**：这不是"报错"，是"静默重放"——比报错更难发现，因为它看起来像正常流程。
+**为什么危险**：返回的是 **200 + done**，前端会当成功处理，用户以为记下了；实际是静默丢单。比 500 更难发现。
+
+**修复建议**：① 换 Postgres/Redis checkpointer（根治）；② 短期在 `resume` 前用 `graph.get_state()` 校验线程存在，缺失直接 409 + 明确文案；③ 前端对 `done` 但 `reply` 为空/异常的情况要兜底提示。
+**回归**：`HITL-009`（待自动化）——断言重启后 confirm 返回 4xx，且**绝不返回 `done`**、库中 0 条。
+
+**面试一句**：这不是"报错"，是"200 + done 的静默丢单"——比报错难发现得多，因为我一开始以为它会 500 或报线程不存在。
 
 ---
 

@@ -92,7 +92,7 @@ cd server
 ## 5. 遗留风险（交付时需知会）
 
 1. **鉴权是演示级**：`X-Demo-Token` 静态映射 owner，无密码/角色；生产需 JWT + RBAC，并覆盖 `/graphql`。
-2. **HITL 状态在内存**：`MemorySaver`，服务重启丢线程。**实测行为**：重启后再 confirm 会返回 `awaiting_confirm`（卡片静默重放），再点一次才 `done`——不是报错，用户会以为没点上（见 `docs/bugs.md` BUG-002）。
+2. **HITL 状态在内存**：`MemorySaver`，服务重启丢线程。**实测**：重启后再 confirm 返回 **200 + `done` + 一句闲聊回复**，库里 0 条——静默丢单，前端会当成功（见 `docs/bugs.md` BUG-002）。
 3. **SQLite 单机**：并发写会锁；压测量级控制在 50 并发以内。
 4. **注入防护只到应用层**：HITL 不可绕过已验证，但模型本身是否会被"越狱"未做对抗测试；XSS 转义依赖前端，E2E 待补。
 
