@@ -46,7 +46,22 @@ function fail(name, err) {
   console.log(results[results.length - 1]);
 }
 
-const browser = await chromium.launch();
+// 浏览器来源：优先用系统已装的 Chrome / Edge（国内下载 Playwright 自带 Chromium 常超时）。
+//   PW_CHANNEL=chrome  -> Google Chrome
+//   PW_CHANNEL=msedge  -> Microsoft Edge
+//   不设 -> 先试 chrome，失败再回退到 Playwright 自带 Chromium
+async function launchBrowser() {
+  const prefer = process.env.PW_CHANNEL;
+  if (prefer) return chromium.launch({ channel: prefer });
+  try {
+    return await chromium.launch({ channel: "chrome" });
+  } catch {
+    console.log("系统 Chrome 启动失败，回退到 Playwright 自带 Chromium（需先 npx playwright install chromium）");
+    return chromium.launch();
+  }
+}
+
+const browser = await launchBrowser();
 const ctx = await browser.newContext({
   viewport: { width: 1280, height: 900 },
   extraHTTPHeaders: { "X-Demo-Token": DEMO_TOKEN },

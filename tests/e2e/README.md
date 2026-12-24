@@ -1,4 +1,4 @@
-# 浏览器端到端（tests/e2e）
+﻿# 浏览器端到端（tests/e2e）
 
 Playwright 无头 Chromium，跑真实后端 + 真实前端，不用桩。
 
@@ -7,7 +7,8 @@ Playwright 无头 Chromium，跑真实后端 + 真实前端，不用桩。
 ```bash
 # 前置：后端 8000 + 前端 3000 已起（scripts/start-demo.ps1 会同时起两个）
 npm install
-npx playwright install chromium
+# 不需要 `npx playwright install chromium`：脚本默认用系统已装的 Chrome。
+# 国内下载自带 Chromium 常超时（cdn.playwright.dev / googleapis 不可达）。
 
 node e2e.mjs                              # 跑 1-4
 $env:SECOND_TOKEN="tok-bob"; node e2e.mjs # 再加跑 5（跨租户，需后端 DEMO_USERS 含该 token）
@@ -15,7 +16,16 @@ node e2e.mjs --copilot                    # 追加 CopilotKit 页（当前预期
 node e2e.mjs --dir ../docs/screenshots    # 截图归档
 ```
 
-环境变量：`BASE_URL`（默认 `http://127.0.0.1:3000`）、`DEMO_TOKEN`（默认 `demo-token`）、`SECOND_TOKEN`（第二租户，缺省则用例 5 跳过）。
+环境变量：`BASE_URL`（默认 `http://127.0.0.1:3000`）、`DEMO_TOKEN`（默认 `demo-token`）、`SECOND_TOKEN`（第二租户，缺省则用例 5 跳过）、`PW_CHANNEL`（`chrome` / `msedge`，缺省先试系统 Chrome）。
+
+### 浏览器下载失败怎么办（国内常见）
+
+`npx playwright install chromium` 会从 `cdn.playwright.dev` / `storage.googleapis.com` 拉 316MB，
+国内经常超时。三种解法，按推荐排序：
+
+1. **不下载**（本脚本默认）：直接用系统 Chrome，`node e2e.mjs` 即可；
+2. 换 Edge：`$env:PW_CHANNEL="msedge"; node e2e.mjs`；
+3. 走镜像：`$env:PLAYWRIGHT_DOWNLOAD_HOST="https://npmmirror.com/mirrors/playwright"; npx playwright install chromium`
 
 ## 覆盖范围（5 条主链路）
 
