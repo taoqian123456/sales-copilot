@@ -100,12 +100,14 @@ cd server
 
 ## 6. 已知问题（记录在案，未隐瞒）
 
-| 问题 | 现状 | 处理 |
+| 问题 | 根因 | 状态 |
 |---|---|---|
-| **Linux runner 上测试失败** | GitHub Actions `ubuntu-latest` 跑 `pytest` 失败，`windows-latest` 全绿；本地 Windows 全绿。原因未定位（怀疑路径/编码/依赖解析差异） | CI 门禁暂时用 Windows runner（与演示环境一致）；Linux 兼容性列为待查项 |
-| Windows 上 `.ps1` 需要 UTF-8 BOM | 已修复（见 README 踩坑记录） | —— |
+| **CI 上 2 条降级测试失败**（`test_fallback_chain_in_order` / `test_all_fail_raises_with_reasons`） | CI 设了 `LLM_MOCK=1`，`llm.chat_text` 一进来就返回桩，**根本没进入供应商降级循环**——测试测到的是桩，不是被测逻辑 | ✅ 已修：两条测试内 `monkeypatch.setattr(llm_module, "LLM_MOCK", False)` |
+| Windows 上 `.ps1` 需要 UTF-8 BOM | PowerShell 5.1 按 ANSI 读脚本 | ✅ 已修（见 README 踩坑记录） |
 
-> 这条写进报告而不是藏起来：**测试岗更看重"发现并记录问题"，而不是"看起来全绿"**。
+> **这条教训值得单独记**：环境变量能把被测分支"短路"掉，测试照绿——本地不设 `LLM_MOCK` 所以一直没暴露。
+> 定位方式：CI 失败 → 自动建 issue 附 pytest 尾部 → 看到返回值是桩文案，反推短路点。
+> **验证方式**：本地用 `LLM_MOCK=1` 复跑，必须同样红；修完必须绿。
 
 ---
 

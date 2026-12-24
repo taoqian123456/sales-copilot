@@ -5,7 +5,12 @@ from agent import llm as llm_module
 
 
 def test_fallback_chain_in_order(monkeypatch):
-    """主供应商挂了 -> 依次尝试兜底 -> 返回第一个成功的。"""
+    """主供应商挂了 -> 依次尝试兜底 -> 返回第一个成功的。
+
+    注意：必须显式关掉 LLM_MOCK。CI 里 LLM_MOCK=1 会让 chat_text 直接走桩、
+    根本不进入供应商循环 —— 这条测试会变成"测了个空气"。
+    """
+    monkeypatch.setattr(llm_module, "LLM_MOCK", False)
     calls: list[str] = []
 
     def fake_attempt(provider, system, user, temperature):
@@ -27,6 +32,8 @@ def test_fallback_chain_in_order(monkeypatch):
 
 
 def test_all_fail_raises_with_reasons(monkeypatch):
+    monkeypatch.setattr(llm_module, "LLM_MOCK", False)   # 同理：mock 模式会短路掉整个降级链
+
     def fake_attempt(provider, system, user, temperature):
         raise ValueError("boom")
 
