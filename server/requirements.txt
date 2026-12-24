@@ -1,13 +1,16 @@
-# 未锁版本：安装后记录实际版本（pip freeze），Lock 到项目交付时再做
-# 注意：mcp 已出 2.x（FastMCP 改名 MCPServer，API 大改）。本项目用 v1 写法
-# （与主流文档/教程一致），锁 <2；哪天要升级，先看迁移指南再动 server.py。
-fastapi
-uvicorn[standard]
-langgraph
-langchain-core
-mcp>=1.2,<2
-openai
-apscheduler
-pydantic
-pydantic-settings
-python-dotenv
+# 直接依赖锁定（ADR 11：版本锁定）
+# 版本取自 2026-12-24 本机通过 46 条测试的 venv（pip freeze）。
+# 目的：CI 与本地解析出同一组版本，避免"本地绿、CI 红"的版本漂移。
+# 升级流程：改这里的版本 → 本地 pytest 全绿 → 再推 CI。
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+langgraph==1.2.24
+langchain-core==1.8.4
+# mcp 2.x 是破坏性变更（FastMCP 改名 MCPServer，API 大改）；
+# 本项目用 v1 写法，锁 <2；升级前先看迁移指南再动 server.py。
+mcp==1.30.0
+openai==3.57.0
+APScheduler==3.11.3
+pydantic==2.14.4
+pydantic-settings==2.16.3
+python-dotenv==1.2.4
