@@ -13,7 +13,7 @@
 - **演示视频（2 分 27 秒，4.7 MB）**：[下载观看](docs/videos/SalesCopilot-演示-A版-final.mp4)（GitHub 不内嵌播放，打开后点 Download / View raw）
 - **一键起（副本库隔离，不污染演示数据）**：`powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1`
 - **测试**：`cd server && pytest` → 44 passed + 2 skipped（46 条；不碰演示库）
-- **浏览器 E2E**：`tests/e2e/`（Playwright，Track A 全链路可跑）
+- **浏览器 E2E**：`tests/e2e/`（Playwright，5 条主链路：录入/驳回/查询/面板/跨租户；默认用系统 Chrome，免下载）
 
 > 规格与计划见父目录 `sales-copilot-docs/`（00-05，v1.1）；技术决策见 `docs/decisions.md`（19 条 ADR）。
 > **阶段档案**见 `docs/phases/00-阶段索引.md`：每个阶段一份报告（做了什么 / 怎么做的 / 验收了什么 / 踩坑与教训 / 产物清单 / 下一步）。
