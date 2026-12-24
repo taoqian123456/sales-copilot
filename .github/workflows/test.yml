@@ -29,7 +29,20 @@ jobs:
       - name: Run tests
         env:
           LLM_MOCK: "1"          # 不调真实模型：快、免费、稳定
-        run: pytest -q --html=report.html --self-contained-html
+        run: |
+          set +e
+          pytest -q --html=report.html --self-contained-html 2>&1 | tee pytest.log
+          code=${PIPESTATUS[0]}
+          echo "pytest exit=$code"
+          if [ "$code" -ne 0 ]; then
+            {
+              echo "### pytest failed (exit $code)"
+              echo '```'
+              tail -n 120 pytest.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$code"
 
       - name: Upload report
         if: always()
