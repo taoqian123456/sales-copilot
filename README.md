@@ -1,6 +1,7 @@
-# SalesCopilot
+﻿# SalesCopilot
 
-![pytest](https://img.shields.io/badge/pytest-39%20passed-brightgreen)
+![tests](https://github.com/taoqian123456/sales-copilot/actions/workflows/test.yml/badge.svg)
+![pytest](https://img.shields.io/badge/pytest-46%20tests%20(44%2B2%20skip)-brightgreen)
 ![python](https://img.shields.io/badge/Python-3.13-3776AB)
 ![next](https://img.shields.io/badge/Next.js-16.4.6-black)
 ![node](https://img.shields.io/badge/Node-22-5FA04E)
@@ -11,7 +12,7 @@
 
 - **演示视频（2 分 27 秒，4.7 MB）**：[下载观看](docs/videos/SalesCopilot-演示-A版-final.mp4)（GitHub 不内嵌播放，打开后点 Download / View raw）
 - **一键起（副本库隔离，不污染演示数据）**：`powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1`
-- **测试**：`cd server && pytest` → 39 passed（不碰演示库）
+- **测试**：`cd server && pytest` → 44 passed + 2 skipped（46 条；不碰演示库）
 - **浏览器 E2E**：`tests/e2e/`（Playwright，Track A 全链路可跑）
 
 > 规格与计划见父目录 `sales-copilot-docs/`（00-05，v1.1）；技术决策见 `docs/decisions.md`（19 条 ADR）。
@@ -56,7 +57,7 @@ $env:LLM_MOCK = "1"
 | M1（D1-D2） | 后端骨架：SQLite 数据层 + MCP Server(6 工具) + LangGraph 状态机 + FastAPI 服务 | ✅ 完成（2026-11-20） |
 | M2（D3-D7） | 录入链路打通：抽取 -> 追问 -> 确认卡片(HITL) -> 写库 -> 建任务 | ✅ 真实 LLM 已跑通（`scripts/e2e_real_demo.py`，2026-11-21） |
 | M3（D8-D14） | 录入侧做深：去重、驳回闭环、评估集起步 | 🟢 评估 4 轮迭代：抽取 **97.8%（44/45）**、查询 **100%（7/7）**（17 样本，真实 qwen-plus；README 评估表） |
-| M4（D15-D21） | 查询/推荐 + 主动扫描 + 前端(CopilotKit+shadcn) | 🟢 **Track A 浏览器级 E2E 全 PASS（Playwright+真实模型，截图存档）**；CopilotKit 版后端 `/graphql` 协议层已验证（协议测试 5 条，全套 39 条）；`/copilot` 浏览器点亮待 AG-UI broker（决策 15，留档） |
+| M4（D15-D21） | 查询/推荐 + 主动扫描 + 前端(CopilotKit+shadcn) | 🟢 **Track A 浏览器级 E2E 全 PASS（Playwright+真实模型，截图存档）**；CopilotKit 版后端 `/graphql` 协议层已验证（协议测试 5 条，全套 46 条）；`/copilot` 浏览器点亮待 AG-UI broker（决策 15，留档） |
 | M5（D22-D28） | 评估收敛 + 部署 + 演示视频 | 🟢 演示视频 **2:27** 已交付（`docs/videos/`）；一键起 / 分镜脚本 / 输入速查 / `deploy/` 部署件就绪（默认绑 loopback）；公网部署待确认 |
 
 ## 踩坑记录
@@ -110,7 +111,7 @@ Copy-Item .env.example .env                # 填你的 LLM_API_KEY
 .\.venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000
 #    验证：http://127.0.0.1:8000/health
 #    面板：http://127.0.0.1:8000/api/today-tasks
-# 6) 全量测试（39 项，不需要 LLM Key；conftest 强制临时库，绝不碰演示数据）
+# 6) 全量测试（46 条 = 44 passed + 2 skipped，不需要 LLM Key；conftest 强制临时库，绝不碰演示数据）
 .\.venv\Scripts\python.exe -m pytest
 # 7) 评估集（需要 LLM Key）：抽取字段准确率 + 查询参数准确率
 .\.venv\Scripts\python.exe -X utf8 eval\run_eval.py

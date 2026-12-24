@@ -1,4 +1,4 @@
-# SalesCopilot 测试报告 v1.0
+﻿# SalesCopilot 测试报告 v1.0
 
 | 项 | 内容 |
 |---|---|
@@ -104,6 +104,9 @@ cd server
 |---|---|---|
 | **CI 上 2 条降级测试失败**（`test_fallback_chain_in_order` / `test_all_fail_raises_with_reasons`） | CI 设了 `LLM_MOCK=1`，`llm.chat_text` 一进来就返回桩，**根本没进入供应商降级循环**——测试测到的是桩，不是被测逻辑 | ✅ 已修：两条测试内 `monkeypatch.setattr(llm_module, "LLM_MOCK", False)` |
 | Windows 上 `.ps1` 需要 UTF-8 BOM | PowerShell 5.1 按 ANSI 读脚本 | ✅ 已修（见 README 踩坑记录） |
+| Linux 冒烟 job 装不上依赖 | `requirements.lock.txt` 是 Windows 全量 freeze（含 pywin32） | ✅ 已修：Linux 只装 `requirements.txt` |
+
+**CI 现状（2026-12-24）**：`pytest (Windows)` ✅ + `clean install smoke (Linux)` ✅，徽章见 README 首屏。
 
 > **这条教训值得单独记**：环境变量能把被测分支"短路"掉，测试照绿——本地不设 `LLM_MOCK` 所以一直没暴露。
 > 定位方式：CI 失败 → 自动建 issue 附 pytest 尾部 → 看到返回值是桩文案，反推短路点。
