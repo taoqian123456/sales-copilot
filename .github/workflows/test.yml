@@ -1,4 +1,4 @@
-name: tests
+﻿name: tests
 
 on:
   push:
@@ -78,8 +78,10 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install from requirements only
+        # 注意：requirements.lock.txt 是 Windows 全量 freeze（含 pywin32），Linux 上装不了，
+        # 这里只用直接依赖做 import 冒烟。
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.lock.txt
+          pip install -r requirements.txt
       - name: Import app (catches breaking dependency upgrades)
         run: python -c "import main; print('import ok')"

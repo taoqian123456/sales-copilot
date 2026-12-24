@@ -1,4 +1,7 @@
-﻿annotated-doc==0.0.7
+﻿# 全量锁定（pip freeze），由 Windows 本机 46 条测试全绿的 venv 生成。
+# 注意：包含 pywin32 等 Windows-only 包，**Linux runner 不要用这个文件**；
+# Linux 侧只装 requirements.txt（直接依赖）做 import 冒烟。
+annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
 APScheduler==3.11.3
@@ -100,3 +103,4 @@ xxhash==4.1.0
 zope.event==6.2
 zope.interface==8.7
 zstandard==0.25.0
+
